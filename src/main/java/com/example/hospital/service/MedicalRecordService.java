@@ -1,0 +1,11 @@
+package com.example.hospital.service;
+import com.example.hospital.model.*;import com.example.hospital.dto.*;import com.example.hospital.repository.*;import com.example.hospital.exception.*;
+import org.springframework.stereotype.Service;import java.util.*;
+@Service public class MedicalRecordService {
+ private final MedicalRecordRepository repo;private final PatientRepository patients;private final DoctorRepository doctors;private final AppointmentRepository appointments;
+ public MedicalRecordService(MedicalRecordRepository r,PatientRepository p,DoctorRepository d,AppointmentRepository a){repo=r;patients=p;doctors=d;appointments=a;}
+ public List<MedicalRecord> all(){return repo.findAll();}public MedicalRecord one(Long id){return repo.findById(id).orElseThrow(()->new ResourceNotFoundException("Medical record not found: "+id));}
+ public List<MedicalRecord> byPatient(Long id){return repo.findByPatient_PatientId(id);}public List<MedicalRecord> byDoctor(Long id){return repo.findByDoctor_DoctorId(id);}
+ public MedicalRecord save(MedicalRecordRequest r,Long id){Patient p=patients.findById(r.patientId()).orElseThrow(()->new ResourceNotFoundException("Patient not found"));Doctor d=doctors.findById(r.doctorId()).orElseThrow(()->new ResourceNotFoundException("Doctor not found"));Appointment a=appointments.findById(r.appointmentId()).orElseThrow(()->new ResourceNotFoundException("Appointment not found"));if(!a.getPatient().getPatientId().equals(p.getPatientId())||!a.getDoctor().getDoctorId().equals(d.getDoctorId()))throw new IllegalArgumentException("Patient and doctor must match the appointment");if(id==null&&repo.existsByAppointment_AppointmentId(a.getAppointmentId()))throw new IllegalArgumentException("A record already exists for this appointment");if(id!=null&&!one(id).getDoctor().getDoctorId().equals(d.getDoctorId()))throw new IllegalArgumentException("Only the consultation doctor can update this record");MedicalRecord m=id==null?new MedicalRecord():one(id);m.setPatient(p);m.setDoctor(d);m.setAppointment(a);m.setSymptoms(r.symptoms());m.setDiagnosis(r.diagnosis());m.setPrescription(r.prescription());m.setNotes(r.notes());return repo.save(m);}
+ public void delete(Long id){repo.delete(one(id));}
+}

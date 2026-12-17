@@ -1,0 +1,11 @@
+package com.example.hospital.service;
+import com.example.hospital.model.*;import com.example.hospital.dto.*;import com.example.hospital.repository.*;import com.example.hospital.exception.*;
+import org.springframework.stereotype.Service;import java.util.*;
+@Service public class PaymentService {
+ private final PaymentRepository repo;private final PatientRepository patients;private final AppointmentRepository appointments;
+ public PaymentService(PaymentRepository r,PatientRepository p,AppointmentRepository a){repo=r;patients=p;appointments=a;}
+ public List<Payment> all(){return repo.findAll();}public Payment one(Long id){return repo.findById(id).orElseThrow(()->new ResourceNotFoundException("Payment not found: "+id));}
+ public List<Payment> byPatient(Long id){return repo.findByPatient_PatientId(id);}public List<Payment> byStatus(String s){return repo.findByPaymentStatusIgnoreCase(s);}public List<Payment> byAppointment(Long id){return repo.findByAppointment_AppointmentId(id);}
+ public Payment save(PaymentRequest r,Long id){Patient p=patients.findById(r.patientId()).orElseThrow(()->new ResourceNotFoundException("Patient not found"));Appointment a=appointments.findById(r.appointmentId()).orElseThrow(()->new ResourceNotFoundException("Appointment not found"));if(!a.getPatient().getPatientId().equals(p.getPatientId()))throw new IllegalArgumentException("Payment patient must match appointment patient");if(r.amount()==null||r.amount().compareTo(a.getDoctor().getConsultationFee())!=0)throw new IllegalArgumentException("Payment must equal consultation fee: "+a.getDoctor().getConsultationFee());Payment x=id==null?new Payment():one(id);x.setPatient(p);x.setAppointment(a);x.setAmount(r.amount());x.setPaymentMethod(r.paymentMethod()==null?"CASH":r.paymentMethod().toUpperCase());x.setPaymentStatus(r.paymentStatus()==null?"PENDING":r.paymentStatus().toUpperCase());if(!List.of("CASH","UPI","CARD").contains(x.getPaymentMethod()))throw new IllegalArgumentException("Invalid payment method");if(!List.of("PENDING","PAID","FAILED","REFUNDED").contains(x.getPaymentStatus()))throw new IllegalArgumentException("Invalid payment status");return repo.save(x);}
+ public void delete(Long id){repo.delete(one(id));}
+}
